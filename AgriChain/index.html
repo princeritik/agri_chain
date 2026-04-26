@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agri-Chain: Farmer to Customer Supply Chain</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.10.0/ethers.umd.min.js"></script>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans">
+
+    <header class="bg-green-700 text-white p-6 shadow-md">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-3xl font-bold tracking-wide">🌾 Agri-Chain Platform</h1>
+            <button id="connectBtn" onclick="connectWallet()" class="bg-white text-green-700 px-4 py-2 rounded-lg font-semibold hover:bg-green-50 transition group">
+                <span class="group-hover:text-green-900">Connect MetaMask</span>
+            </button>
+        </div>
+        <p id="walletAddress" class="max-w-6xl mx-auto mt-2 text-sm text-green-200"></p>
+    </header>
+
+    <main class="max-w-6xl mx-auto mt-8 grid grid-cols-1 md:grid-cols-2 gap-8 p-4">
+
+        <section class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-green-500">
+            <h2 class="text-2xl font-bold mb-4 text-green-800">🧑‍🌾 Farmer Dashboard</h2>
+            
+            <div class="w-full h-48 bg-gray-200 rounded-lg mb-6 flex items-center justify-center border-2 border-dashed border-gray-400">
+                <p class="text-gray-500 italic">[ UI Image Placeholder: Fresh harvested vegetables ]</p>
+            </div>
+
+            <h3 class="font-semibold mb-2">List a New Crop</h3>
+            <div class="space-y-3">
+                <input id="cropName" type="text" placeholder="Crop Name (e.g., Organic Wheat)" class="w-full p-2 border rounded focus:ring-2 focus:ring-green-400 outline-none">
+                <input id="cropOrigin" type="text" placeholder="Origin Location" class="w-full p-2 border rounded focus:ring-2 focus:ring-green-400 outline-none">
+                <div class="flex gap-3">
+                    <input id="cropPrice" type="number" placeholder="Price (in ETH)" class="w-full p-2 border rounded focus:ring-2 focus:ring-green-400 outline-none">
+                    <input id="cropQty" type="number" placeholder="Quantity (KG)" class="w-full p-2 border rounded focus:ring-2 focus:ring-green-400 outline-none">
+                </div>
+                <button onclick="listCrop()" class="w-full bg-green-600 text-white font-bold py-2 rounded hover:bg-green-700 transition">List Crop on Blockchain</button>
+            </div>
+
+            <div class="mt-6 pt-4 border-t">
+                <h3 class="font-semibold mb-2">Update Shipping Status</h3>
+                <input id="shipCropId" type="number" placeholder="Crop ID to Ship" class="w-full p-2 border rounded mb-2">
+                <button onclick="shipCrop()" class="w-full bg-blue-500 text-white font-bold py-2 rounded hover:bg-blue-600 transition">Mark as Shipped</button>
+            </div>
+        </section>
+
+        <section class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-blue-500">
+            <h2 class="text-2xl font-bold mb-4 text-blue-800">🛒 Customer Marketplace</h2>
+
+            <div class="w-full h-48 bg-gray-200 rounded-lg mb-6 flex items-center justify-center border-2 border-dashed border-gray-400">
+                <p class="text-gray-500 italic">[ UI Image Placeholder: Trustless Smart Contract Graphic ]</p>
+            </div>
+
+            <div class="space-y-6">
+                <div>
+                    <h3 class="font-semibold mb-2">Buy a Crop</h3>
+                    <div class="flex gap-2">
+                        <input id="buyCropId" type="number" placeholder="Crop ID" class="w-1/3 p-2 border rounded">
+                        <input id="buyCropPrice" type="number" placeholder="Price (ETH)" class="w-1/3 p-2 border rounded">
+                        <button onclick="buyCrop()" class="w-1/3 bg-blue-600 text-white font-bold py-2 rounded hover:bg-blue-700 transition">Buy & Escrow</button>
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t">
+                    <h3 class="font-semibold mb-2">Confirm Delivery</h3>
+                    <p class="text-sm text-gray-500 mb-2">Clicking this releases the escrow funds to the farmer.</p>
+                    <div class="flex gap-2">
+                        <input id="receiveCropId" type="number" placeholder="Crop ID" class="w-1/2 p-2 border rounded">
+                        <button onclick="receiveCrop()" class="w-1/2 bg-purple-600 text-white font-bold py-2 rounded hover:bg-purple-700 transition">Confirm Receipt</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // --- 1. CONFIGURATION ---
+        // REPLACE THIS with your Ganache contract address
+        const contractAddress = "0x783c99eE8A5adEA7A29bE52CfD94dB3e56B81392"; 
+        
+        // REPLACE THIS with the ABI array from AgriChain.json
+        const contractABI = [
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "string",
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "price",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "quantityKG",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "address",
+          "name": "farmer",
+          "type": "address"
+        }
+      ],
+      "name": "CropListed",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "address",
+          "name": "customer",
+          "type": "address"
+        }
+      ],
+      "name": "CropPurchased",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        }
+      ],
+      "name": "CropReceived",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        }
+      ],
+      "name": "CropShipped",
+      "type": "event"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_id",
+          "type": "uint256"
+        }
+      ],
+      "name": "buyCrop",
+      "outputs": [],
+      "stateMutability": "payable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "cropCount",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "name": "crops",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "internalType": "string",
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "internalType": "string",
+          "name": "originLocation",
+          "type": "string"
+        },
+        {
+          "internalType": "uint256",
+          "name": "price",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "quantityKG",
+          "type": "uint256"
+        },
+        {
+          "internalType": "address payable",
+          "name": "farmer",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "customer",
+          "type": "address"
+        },
+        {
+          "internalType": "enum AgriChain.CropState",
+          "name": "state",
+          "type": "uint8"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "string",
+          "name": "_name",
+          "type": "string"
+        },
+        {
+          "internalType": "string",
+          "name": "_originLocation",
+          "type": "string"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_price",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_quantityKG",
+          "type": "uint256"
+        }
+      ],
+      "name": "listCrop",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_id",
+          "type": "uint256"
+        }
+      ],
+      "name": "receiveCrop",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_id",
+          "type": "uint256"
+        }
+      ],
+      "name": "shipCrop",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    }
+  ];
+
+        let provider;
+        let signer;
+        let contract;
+
+        // --- 2. CONNECT TO METAMASK ---
+        async function connectWallet() {
+            if (window.ethereum) {
+                try {
+                    // Initialize Ethers v6 Provider
+                    provider = new ethers.BrowserProvider(window.ethereum);
+                    // Request account access
+                    await provider.send("eth_requestAccounts", []);
+                    // Get the wallet currently selected in MetaMask
+                    signer = await provider.getSigner();
+                    // Connect the contract interface
+                    contract = new ethers.Contract(contractAddress, contractABI, signer);
+                    
+                    const address = await signer.getAddress();
+                    document.getElementById("walletAddress").innerText = `Connected: ${address}`;
+                    document.getElementById("connectBtn").innerText = "Connected";
+                } catch (error) {
+                    console.error("Connection failed", error);
+                    alert("Failed to connect MetaMask. Check console.");
+                }
+            } else {
+                alert("Please install MetaMask!");
+            }
+        }
+
+        // --- 3. CONTRACT INTERACTIONS ---
+
+        async function listCrop() {
+            if(!contract) return alert("Connect wallet first!");
+            try {
+                const name = document.getElementById("cropName").value;
+                const origin = document.getElementById("cropOrigin").value;
+                const price = ethers.parseEther(document.getElementById("cropPrice").value); // Converts ETH to Wei
+                const qty = document.getElementById("cropQty").value;
+
+                // Call the listCrop function from the smart contract
+                const tx = await contract.listCrop(name, origin, price, qty);
+                await tx.wait(); // Wait for blockchain to mine the block
+                alert("Crop successfully listed on the blockchain!");
+            } catch (error) {
+                console.error(error);
+                alert("Error listing crop. See console.");
+            }
+        }
+
+        async function buyCrop() {
+            if(!contract) return alert("Connect wallet first!");
+            try {
+                const id = document.getElementById("buyCropId").value;
+                const price = ethers.parseEther(document.getElementById("buyCropPrice").value);
+
+                // Send ETH value with the transaction to trigger the payable function
+                const tx = await contract.buyCrop(id, { value: price });
+                await tx.wait();
+                alert("Crop purchased! Funds are held in escrow.");
+            } catch (error) {
+                console.error(error);
+                alert("Error buying crop. Check if you are using the customer account and paying exact price.");
+            }
+        }
+
+        async function shipCrop() {
+            if(!contract) return alert("Connect wallet first!");
+            try {
+                const id = document.getElementById("shipCropId").value;
+                const tx = await contract.shipCrop(id);
+                await tx.wait();
+                alert("Crop marked as shipped by the farmer.");
+            } catch (error) {
+                console.error(error);
+                alert("Error shipping crop. Make sure you are using the exact farmer account that listed it.");
+            }
+        }
+
+        async function receiveCrop() {
+            if(!contract) return alert("Connect wallet first!");
+            try {
+                const id = document.getElementById("receiveCropId").value;
+                const tx = await contract.receiveCrop(id);
+                await tx.wait();
+                alert("Crop received! Escrow funds released to farmer.");
+            } catch (error) {
+                console.error(error);
+                alert("Error confirming receipt. Make sure you are using the customer account.");
+            }
+        }
+    </script>
+</body>
+</html>
